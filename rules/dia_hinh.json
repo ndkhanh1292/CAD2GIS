@@ -1,0 +1,91 @@
+{
+  "_ten": "Bản đồ địa hình",
+  "_ghi_chu": "Quy tac phan nhom layer CAD cho ban do dia hinh. Thu tu nhom quan trong: layer khop nhom dau tien se thuoc nhom do. 'layers' dung ky tu dai dien * va ?, khong phan biet hoa thuong. 'overrides' gan truc tiep ten layer -> nhom (uu tien cao nhat).",
+  "default_class": "Khac",
+  "params": {
+    "contour_interval": 1.0,
+    "major_interval": 5.0,
+    "contour_label_radius": 5.0,
+    "spot_label_radius": 3.0,
+    "text_as_spot_height": true,
+    "apply_elevation_to_z": true
+  },
+  "classes": [
+    {
+      "name": "DiemKhongChe",
+      "title": "Điểm khống chế / mốc",
+      "geom": "point",
+      "role": "control",
+      "layers": ["*KHONG*CHE*", "*KHONGCHE*", "*MOC*", "*CONTROL*", "*GPS*", "*DCTD*", "*DIEM*KC*"],
+      "dgn": {"level": 1, "color": 1, "weight": 1}
+    },
+    {
+      "name": "DiemDoCao",
+      "title": "Điểm độ cao",
+      "geom": "point",
+      "role": "spot",
+      "layers": ["*DO*CAO*", "*DOCAO*", "*CAO*DO*", "*CAODO*", "*SPOT*", "*ELEV*", "*DIEM*CAO*", "*DCT*", "*HEIGHT*"],
+      "dgn": {"level": 2, "color": 0, "weight": 0}
+    },
+    {
+      "name": "DuongBinhDo",
+      "title": "Đường bình độ",
+      "geom": "line",
+      "role": "contour",
+      "layers": ["*BINH*DO*", "*BINHDO*", "*CONTOUR*", "*CONT*", "*DGC*", "*DONG*MUC*", "*BD*CAI*", "*BD*CON*"],
+      "dgn": {"level": 3, "color": 6, "weight": 0},
+      "dgn_major": {"level": 4, "color": 6, "weight": 2}
+    },
+    {
+      "name": "ThuyHe",
+      "title": "Thủy hệ",
+      "geom": "line",
+      "layers": ["*THUY*", "*SONG*", "*SUOI*", "*KENH*", "*MUONG*", "AO*", "*_AO*","*HO*NUOC*", "*WATER*", "*RIVER*", "*STREAM*", "*BO*NUOC*"],
+      "dgn": {"level": 10, "color": 1, "weight": 1}
+    },
+    {
+      "name": "GiaoThong",
+      "title": "Giao thông",
+      "geom": "line",
+      "layers": ["*GIAO*THONG*", "*GIAOTHONG*", "*DUONG*", "*ROAD*", "*GT*", "*CAU*", "*TIM*DUONG*", "*LE*DUONG*"],
+      "dgn": {"level": 20, "color": 3, "weight": 1}
+    },
+    {
+      "name": "DanCu",
+      "title": "Dân cư / nhà",
+      "geom": "polygon",
+      "layers": ["*NHA*", "*DAN*CU*", "*DANCU*", "*BUILD*", "*HOUSE*", "*CONG*TRINH*"],
+      "dgn": {"level": 30, "color": 5, "weight": 0}
+    },
+    {
+      "name": "ThucVat",
+      "title": "Thực vật",
+      "geom": "polygon",
+      "layers": ["*THUC*VAT*", "*THUCVAT*", "*CAY*", "*RUNG*", "*LUA*", "*VEG*", "*TREE*"],
+      "dgn": {"level": 40, "color": 2, "weight": 0}
+    },
+    {
+      "name": "RanhGioi",
+      "title": "Ranh giới / địa giới",
+      "geom": "line",
+      "layers": ["*RANH*", "*DIA*GIOI*", "*DIAGIOI*", "*BOUND*", "*HANH*CHINH*"],
+      "dgn": {"level": 50, "color": 4, "weight": 1}
+    },
+    {
+      "name": "GhiChu",
+      "title": "Ghi chú",
+      "geom": "text",
+      "layers": ["*GHI*CHU*", "*GHICHU*", "*TEXT*", "*ANNO*", "*CHU*", "*TEN*"],
+      "dgn": {"level": 60, "color": 0, "weight": 0}
+    },
+    {
+      "name": "Khac",
+      "title": "Khác (không khớp quy tắc)",
+      "geom": "line",
+      "layers": [],
+      "dgn": {"level": 63, "color": 0, "weight": 0}
+    }
+  ],
+  "skip_layers": ["DEFPOINTS", "*KHUNG*", "*FRAME*", "*VIEWPORT*"],
+  "overrides": {}
+}

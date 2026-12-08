@@ -1,0 +1,16 @@
+# Ban build va bo cai (dang tren GitHub Releases, khong dua vao repo)
+dist/
+*.msi
+*.exe
+
+# Python
+__pycache__/
+*.pyc
+
+# Ket qua chuyen doi, file tam
+sample/ket_qua*/
+nhat_ky/
+*.part
+
+# Cau hinh rieng tung may
+qgis_path.txt

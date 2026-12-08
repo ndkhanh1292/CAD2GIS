@@ -1,0 +1,27 @@
+# Nhật ký thay đổi CAD2GIS
+
+## 1.2.0
+- **Tab 4. Cập nhật:**
+  - Kiểm tra bản mới trên GitHub Releases, tối đa 1 lần/ngày khi mở chương trình, hoặc khi bấm nút.
+  - Tải bộ cài và kiểm tra mã SHA-256.
+  - Cài đè rồi tự mở lại chương trình.
+- **Mã nguồn công khai** tại https://github.com/ndkhanh1292/CAD2GIS
+
+## 1.1.3
+- **Hệ tọa độ:** mặc định khai báo VN-2000 theo kiểu MapInfo thông dụng (datum 104). Trước đây app khai báo datum 9999 kèm 7 tham số, nên MapInfo dịch lớp từ CAD đi khoảng 200 m so với bản đồ sẵn có.
+- **Công cụ `tools\doi_datum_104.py`:** đổi khai báo datum của file TAB cũ mà không đổi số tọa độ.
+
+## 1.1.2
+- Tên bảng trong workspace .WOR có thêm tên bản vẽ ở đầu, nên mở nhiều bản vẽ cùng lúc không bị trùng hay lẫn bảng cũ.
+
+## 1.1.1
+- **Bề rộng nét:** polyline có độ rộng (width) trong CAD không còn thành nét đỏ dày hàng trăm pt (các "vòng tròn đỏ").
+- **Vùng bình đồ:** tự xác định theo cụm đường bình độ lớn nhất, không lấy cả trắc dọc/trắc ngang nữa.
+- **Lỗi đối tượng:** vùng tô (hatch) hỏng và chữ có dấu ngoặc kép không còn làm dừng cả bản vẽ.
+- **Cảnh báo:** báo khi bản vẽ không nằm ở tọa độ VN-2000.
+
+## 1.1.0
+- **Bộ cài online:** tự tải và cài QGIS 3.44 LTR nếu máy chưa có, và hướng dẫn cài ODA File Converter.
+
+## 1.0.0
+- **Bản đầu tiên:** chuyển DWG/DXF địa hình sang MapInfo TAB và MicroStation DGN V7 (VN-2000), chuyển chữ TCVN3 sang Unicode, tạo workspace .WOR.

@@ -1,0 +1,12 @@
+# File .bat/.iss can xuong dong CRLF (cmd va Inno Setup doc sai voi LF)
+*.bat   text eol=crlf
+*.iss   text eol=crlf
+*.ps1   text eol=crlf
+# .vbs luu UTF-16 (WSH khong doc UTF-8) -> giu nguyen byte
+*.vbs   binary
+*.ico   binary
+*.png   binary
+*.dxf   -text
+*.py    text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf

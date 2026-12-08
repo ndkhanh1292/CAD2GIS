@@ -1,0 +1,104 @@
+{
+  "_ten": "Bình đồ tuyến đường (Nova-TDN)",
+  "_ghi_chu": "Quy tac cho ban ve binh do tuyen duong (quy uoc layer Nova-TDN / phan mem thiet ke duong). Nen dung kem 'Chi lay vung binh do' de bo trac doc, trac ngang va bang bieu.",
+  "default_class": "Khac",
+  "params": {
+    "contour_interval": 1.0,
+    "major_interval": 5.0,
+    "contour_label_radius": 5.0,
+    "spot_label_radius": 3.0,
+    "text_as_spot_height": false,
+    "apply_elevation_to_z": true,
+    "clip_margin": 50.0
+  },
+  "classes": [
+    {
+      "name": "DiemKhongChe",
+      "title": "Điểm khống chế / mốc",
+      "geom": "point",
+      "role": "control",
+      "layers": ["LUOI DC", "*KHONG*CHE*", "*MOC*", "*GPS*"],
+      "label_radius": 40.0,
+      "dgn": {"level": 1, "color": 1, "weight": 1}
+    },
+    {
+      "name": "DiemDoCao",
+      "title": "Điểm đo chi tiết / độ cao",
+      "geom": "point",
+      "role": "spot",
+      "layers": ["CÁC ĐIỂM", "ĐỘ CAO_ĐIỂM", "TÊN_ĐIỂM", "MÃ_ĐIỂM", "*DO*CAO*", "*CAODO*", "*SPOT*"],
+      "name_layers": ["TÊN_ĐIỂM", "*TEN*DIEM*"],
+      "code_layers": ["MÃ_ĐIỂM", "*MA*DIEM*"],
+      "dgn": {"level": 2, "color": 0, "weight": 0}
+    },
+    {
+      "name": "DiemDiaVat",
+      "title": "Điểm đo bổ sung (block TIN1) + nhãn địa vật",
+      "geom": "point",
+      "role": "spot",
+      "layers": ["Ghi chu TD"],
+      "label_radius": 10.0,
+      "dgn": {"level": 5, "color": 4, "weight": 0}
+    },
+    {
+      "name": "DuongBinhDo",
+      "title": "Đường bình độ",
+      "geom": "line",
+      "role": "contour",
+      "layers": ["bdt_DongMuc*", "*DONG*MUC*", "*BINH*DO*", "*CONTOUR*"],
+      "dgn": {"level": 3, "color": 6, "weight": 0},
+      "dgn_major": {"level": 4, "color": 6, "weight": 2}
+    },
+    {
+      "name": "DuongDacTrung",
+      "title": "Đường đặc trưng địa hình (đường gãy)",
+      "geom": "line",
+      "layers": ["*_DG", "*DUONG*GAY*", "*BREAK*"],
+      "dgn": {"level": 6, "color": 5, "weight": 0}
+    },
+    {
+      "name": "TuyenThietKe",
+      "title": "Tuyến thiết kế (mặt đường, lề, rãnh, taluy 3D)",
+      "geom": "line",
+      "layers": ["Tuyen* 3D", "Le GC*", "M TK", "TK", "1. BTXM", "*MAT*DUONG*", "*TIM*TUYEN*", "*THIET*KE*"],
+      "dgn": {"level": 20, "color": 3, "weight": 1}
+    },
+    {
+      "name": "KyHieuTaluy",
+      "title": "Ký hiệu taluy",
+      "geom": "line",
+      "layers": ["*TALUY_2D*", "BATTER", "*TALUY*"],
+      "dgn": {"level": 21, "color": 3, "weight": 0}
+    },
+    {
+      "name": "CongTrinh",
+      "title": "Công trình trên tuyến (cống...)",
+      "geom": "line",
+      "layers": ["CongTrinhTrenTuyen", "*CONG*TRINH*", "*CONG*"],
+      "dgn": {"level": 25, "color": 2, "weight": 1}
+    },
+    {
+      "name": "DiaVat",
+      "title": "Địa vật (đường nét)",
+      "geom": "line",
+      "layers": ["Dia Vat", "*DIA*VAT*", "*NHA*", "*AO*"],
+      "dgn": {"level": 30, "color": 5, "weight": 0}
+    },
+    {
+      "name": "GhiChu",
+      "title": "Ghi chú",
+      "geom": "text",
+      "layers": ["1.GHICHUTD", "*GHI*CHU*", "GHICHU", "text"],
+      "dgn": {"level": 60, "color": 0, "weight": 0}
+    },
+    {
+      "name": "Khac",
+      "title": "Khác (không khớp quy tắc)",
+      "geom": "line",
+      "layers": [],
+      "dgn": {"level": 63, "color": 0, "weight": 0}
+    }
+  ],
+  "skip_layers": ["DEFPOINTS", "KHUNG", "BANG*", "BDT_TAMGIAC", "*DIM*", "*KHUNG*"],
+  "overrides": {}
+}
