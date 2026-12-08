@@ -1,5 +1,8 @@
 # Nhật ký thay đổi CAD2GIS
 
+## 1.2.1
+- Sửa lỗi ở tab Cập nhật: sau khi tải xong, bộ cài bản mới không được chạy. Máy đang dùng bản 1.2.0 cần cài bản 1.2.1 bằng tay một lần; các bản sau sẽ tự cập nhật.
+
 ## 1.2.0
 - **Tab 4. Cập nhật:**
   - Kiểm tra bản mới trên GitHub Releases, tối đa 1 lần/ngày khi mở chương trình, hoặc khi bấm nút.

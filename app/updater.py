@@ -88,9 +88,19 @@ def run_installer(setup_path):
     """Chay bo cai: ban da cai -> cai de im lang vao dung thu muc roi mo lai app;
     ban portable/thu muc khac -> mo bo cai binh thuong de nguoi dung chon."""
     if is_installed():
+        # Ghi file .bat roi chay (tranh loi dau ngoac kep khi truyen lenh qua cmd /c)
+        bat = os.path.join(os.path.dirname(setup_path), "cai_ban_moi.bat")
         relaunch = os.path.join(APP_DIR, "CAD2GIS.vbs")
-        cmd = (f'start "" /wait "{setup_path}" /SILENT /SUPPRESSMSGBOXES /NORESTART '
-               f'/CLOSEAPPLICATIONS /DIR="{APP_DIR}" & start "" wscript.exe "{relaunch}"')
-        subprocess.Popen(["cmd", "/c", cmd], creationflags=0x08000000)  # CREATE_NO_WINDOW
+        with open(bat, "w", encoding="utf-8") as f:
+            f.write("@echo off\r\nchcp 65001 >nul\r\n"
+                    "rem Cho CAD2GIS dong han roi cai ban moi va mo lai\r\n"
+                    "timeout /t 2 /nobreak >nul\r\n"
+                    f'"{setup_path}" /SILENT /SUPPRESSMSGBOXES /NORESTART /DIR="{APP_DIR}"\r\n'
+                    f'start "" wscript.exe "{relaunch}"\r\n')
+        flags = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+        try:  # tach khoi job object cua tien trinh cha (neu duoc phep) de khong bi tat theo
+            subprocess.Popen(["cmd", "/c", bat], creationflags=flags | 0x01000000, close_fds=True)
+        except OSError:
+            subprocess.Popen(["cmd", "/c", bat], creationflags=flags, close_fds=True)
     else:
         os.startfile(setup_path)
