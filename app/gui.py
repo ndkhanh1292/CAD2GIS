@@ -260,11 +260,14 @@ class MainWindow(QMainWindow):
         self.tbl = QTableWidget(0, 6)
         self.tbl.setHorizontalHeaderLabels(["Layer CAD", "Điểm", "Đường", "Vùng", "Chữ", "Nhóm"])
         hh = self.tbl.horizontalHeader()
-        hh.setSectionResizeMode(0, QHeaderView.Stretch)
+        hh.setSectionResizeMode(0, QHeaderView.Interactive)
+        self.tbl.setColumnWidth(0, 200)
         for c in range(1, 5):
             hh.setSectionResizeMode(c, QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(5, QHeaderView.Interactive)
-        self.tbl.setColumnWidth(5, 150)
+        self.tbl.setColumnWidth(5, 165)
+        hh.setStretchLastSection(True)
+        self.tbl.setMinimumWidth(430)
         self.tbl.verticalHeader().setVisible(False)
         self.tbl.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tbl.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -276,14 +279,53 @@ class MainWindow(QMainWindow):
         pl = QVBoxLayout(pv)
         pl.setContentsMargins(0, 0, 0, 0)
         self.preview = PreviewView()
+        self.preview.setToolTip("Lăn chuột: phóng to/thu nhỏ · Kéo: di chuyển\n"
+                                "Bấm một layer trong bảng: tô đỏ (kể cả layer chưa chọn) · "
+                                "Nhấp đúp: phóng tới layer")
         pl.addWidget(self.preview, 1)
         r = QHBoxLayout()
-        r.addWidget(QLabel("Lăn chuột: phóng to/thu nhỏ · Kéo: di chuyển · "
-                           "Bấm một layer: tô đỏ · Nhấp đúp: phóng tới layer"), 1)
-        b = QPushButton("Xem toàn bộ"); b.clicked.connect(self.preview.fit_all); r.addWidget(b)
+        self.cb_pv_only = QCheckBox("Chỉ hiện layer đã chọn")
+        self.cb_pv_only.setChecked(True)
+        self.cb_pv_only.toggled.connect(self.preview.set_only_checked)
+        self.cb_pv_fit = QCheckBox("Tự phóng tới")
+        self.cb_pv_fit.setChecked(True)
+        self.cb_pv_fit.toggled.connect(lambda on: setattr(self.preview, "auto_fit", on))
+        r.addWidget(self.cb_pv_only); r.addWidget(self.cb_pv_fit)
+        self.lb_pv = QLabel("")
+        r.addWidget(self.lb_pv, 1)
+        pl.addLayout(r)
+        r = QHBoxLayout()
+        r.addStretch(1)
+        self._pv_info = [0, 0, 0]  # so layer hien, vung dang xem, so vung
+
+        def pv_label():
+            n, i, k = self._pv_info
+            t = f"đang hiện {n} layer" if n else "chưa chọn layer nào"
+            if k > 1:
+                t += f" · vùng {i}/{k}"
+            self.lb_pv.setText(t)
+            self.btn_region.setEnabled(k > 1)
+
+        def on_shown(n):
+            self._pv_info[0] = n; pv_label()
+
+        def on_region(i, k):
+            self._pv_info[1:] = [i, k]; pv_label()
+        self.preview.shown_changed.connect(on_shown)
+        self.preview.region_changed.connect(on_region)
+        self.btn_region = QPushButton("Vùng tiếp ›")
+        self.btn_region.setToolTip("Các layer đang hiện nằm ở nhiều vùng cách xa nhau "
+                                   "(bình đồ, trắc dọc, trắc ngang, bảng biểu...). Bấm để xem lần lượt.")
+        self.btn_region.setEnabled(False)
+        self.btn_region.clicked.connect(self.preview.next_region)
+        r.addWidget(self.btn_region)
+        b = QPushButton("Phóng tới layer đã chọn"); b.clicked.connect(self.preview.fit_visible); r.addWidget(b)
+        b = QPushButton("Toàn bộ"); b.clicked.connect(self.preview.fit_all); r.addWidget(b)
         pl.addLayout(r)
         split.addWidget(pv)
-        split.setSizes([600, 480])
+        split.setStretchFactor(0, 0)
+        split.setStretchFactor(1, 1)
+        split.setSizes([520, 620])
         v.addWidget(split, 1)
 
         r = QHBoxLayout()
@@ -678,6 +720,12 @@ class MainWindow(QMainWindow):
             self._set_row_combo(r, layer)
             self.layer_rows[layer] = r
         self.tbl.blockSignals(False)
+        self.tabs.setCurrentIndex(1)  # hien khung xem truoc truoc khi phong hinh
+        self.preview.checked = {lay: self.tbl.item(r, 0).checkState() == Qt.Checked
+                                for lay, r in self.layer_rows.items()}
+        self.preview.priority_layers = {
+            lay for lay in self.layer_rows
+            if self.rules.by_name.get(self.rules.classify(lay) or "", {}).get("role") == "contour"}
         self.preview.set_layers(preview)
         self._sync_checks()
         self._filter_layers(self.ed_filter.text())
@@ -695,7 +743,8 @@ class MainWindow(QMainWindow):
             self._known_checks[layer] = on
             if on:
                 self.checked_layers.add(layer)
-            self.preview.set_checked(layer, on)
+            self.preview.checked[layer] = on
+        self.preview.refresh()
         self.lb_sel.setText(f"Đã chọn {len(self.checked_layers)}/{len(self.layer_rows)} layer")
 
     def _layer_item_changed(self, item):

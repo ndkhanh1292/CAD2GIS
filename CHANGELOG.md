@@ -1,5 +1,12 @@
 # Nhật ký thay đổi CAD2GIS
 
+## 1.3.1
+- **Khung xem trước ở tab "2. Chọn layer" hiển thị đúng các layer đã chọn:**
+  - Mặc định chỉ hiện layer đã chọn và tự phóng tới chúng. Trước đây hình luôn phóng theo toàn bộ bản vẽ, nên layer đã chọn chỉ còn là một chấm.
+  - Khi các layer nằm ở nhiều vùng cách xa nhau (bình đồ, trắc dọc, trắc ngang, bảng biểu), app phóng tới vùng bình đồ trước. Nút **Vùng tiếp ›** để xem lần lượt các vùng còn lại.
+  - Thêm ô **Chỉ hiện layer đã chọn** / **Tự phóng tới** và nút **Phóng tới layer đã chọn** / **Toàn bộ**.
+  - Sửa lỗi hình bị phóng sai khi khung xem trước chưa hiện lên màn hình.
+
 ## 1.3.0
 - **Tab "2. Chọn layer":**
   - Mở bản vẽ và chọn đúng những layer CAD cần chuyển sang TAB/DGN.
