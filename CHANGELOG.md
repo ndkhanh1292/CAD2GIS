@@ -1,5 +1,15 @@
 # Nhật ký thay đổi CAD2GIS
 
+## 1.3.0
+- **Tab "2. Chọn layer":**
+  - Mở bản vẽ và chọn đúng những layer CAD cần chuyển sang TAB/DGN.
+  - Có ô lọc tên và các nút chọn tất cả / bỏ chọn / đảo chọn.
+  - Có khung **xem trước bản vẽ**: layer được chọn vẽ đậm, bấm vào một layer thì nó được tô đỏ, nhấp đúp để phóng tới.
+- **Tùy chọn "Tách lớp đầu ra → Giữ nguyên từng layer CAD":** mỗi layer thành một file TAB riêng và một level DGN riêng, kèm bảng đối chiếu `_levels.csv`.
+- **Lưu tạm DXF:** file DWG chỉ cần ODA chuyển một lần, nên đọc lại và chuyển đổi nhanh hơn khoảng 2 lần.
+- **Dòng lệnh:** thêm tùy chọn `--layer` và `--giu-layer`.
+- **ODA File Converter** giờ được chạy với môi trường sạch, không nhận các biến Qt/Python của QGIS.
+
 ## 1.2.1
 - Sửa lỗi ở tab Cập nhật: sau khi tải xong, bộ cài bản mới không được chạy. Máy đang dùng bản 1.2.0 cần cài bản 1.2.1 bằng tay một lần; các bản sau sẽ tự cập nhật.
 

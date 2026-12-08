@@ -57,11 +57,41 @@ def dwg_to_dxf(dwg_path, oda_exe, work_dir):
     si = subprocess.STARTUPINFO() if os.name == "nt" else None
     if si:
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    subprocess.run(cmd, check=False, timeout=600, startupinfo=si)
+    # ODA la chuong trinh Qt rieng: khong cho no nhan bien moi truong Qt/Python cua QGIS
+    env = {k: v for k, v in os.environ.items()
+           if not k.upper().startswith(("QT_", "QML", "PYTHON", "GDAL", "PROJ", "O4W", "OSGEO4W"))}
+    subprocess.run(cmd, check=False, timeout=600, startupinfo=si, env=env)
     dxf = os.path.join(out_dir, os.path.splitext(name)[0] + ".dxf")
     if not os.path.isfile(dxf):
         raise RuntimeError("ODA File Converter khong tao duoc DXF tu " + name)
     return dxf
+
+
+CACHE_DIR = os.path.join(os.environ.get("LOCALAPPDATA", tempfile.gettempdir()), "CAD2GIS", "cache")
+
+
+def _cache_path(dwg):
+    """DXF da chuyen tu DWG duoc giu lai: quet layer roi chuyen doi khong phai chay ODA 2 lan.
+    Khoa = duong dan + kich thuoc + thoi gian sua -> DWG doi thi chuyen lai."""
+    import hashlib
+    st = os.stat(dwg)
+    key = f"{os.path.abspath(dwg).lower()}|{st.st_size}|{int(st.st_mtime)}"
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    return os.path.join(CACHE_DIR, hashlib.sha1(key.encode("utf-8")).hexdigest()[:20] + ".dxf")
+
+
+def _cache_cleanup(max_days=7, max_bytes=3 * 1024 ** 3):
+    import time
+    try:
+        files = sorted((os.path.join(CACHE_DIR, f) for f in os.listdir(CACHE_DIR) if f.endswith(".dxf")),
+                       key=os.path.getmtime, reverse=True)
+        total, now = 0, time.time()
+        for f in files:
+            total += os.path.getsize(f)
+            if total > max_bytes or now - os.path.getmtime(f) > max_days * 86400:
+                os.remove(f)
+    except OSError:
+        pass
 
 
 def _dxf_version(path):
@@ -81,9 +111,16 @@ def open_cad(path, oda_exe=None, explode_blocks=False, dxf_encoding=None, log=pr
     if ext == ".dwg":
         oda = find_oda(oda_exe)
         if oda:
-            tmp = tempfile.mkdtemp(prefix="cad2gis_")
-            log(f"  Chuyen DWG -> DXF bang ODA File Converter ...")
-            path = dwg_to_dxf(path, oda, tmp)
+            cached = _cache_path(path)
+            if os.path.isfile(cached):
+                log("  Dung lai ban DXF da chuyen truoc do (DWG khong thay doi)")
+            else:
+                tmp = tempfile.mkdtemp(prefix="cad2gis_")
+                log(f"  Chuyen DWG -> DXF bang ODA File Converter ...")
+                dxf = dwg_to_dxf(path, oda, tmp)
+                os.replace(dxf, cached)
+                _cache_cleanup()
+            path = cached
         else:
             log("  Khong thay ODA File Converter, thu doc DWG truc tiep (chi ho tro DWG R2000).")
             try:
@@ -202,6 +239,25 @@ def read_entities(ds):
                     block=_field(f, i_block), handle=_field(f, i_handle),
                     text_height=h, text_angle=a or 0.0, block_attrs=list(battrs)))
     return ents
+
+
+def read_drawing(path, oda_exe=None, explode_blocks=False, dxf_encoding=None, log=print):
+    """Doc ca ban ve: tra ve danh sach Entity (dung cho xem truoc va chon layer)."""
+    ds, tmp = open_cad(path, oda_exe, explode_blocks, dxf_encoding, log)
+    try:
+        return read_entities(ds)
+    finally:
+        ds = None
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def layer_stats(ents):
+    stats = {}
+    for e in ents:
+        s = stats.setdefault(e.layer, {"point": 0, "line": 0, "polygon": 0, "text": 0})
+        s[e.kind] += 1
+    return stats
 
 
 def scan_layers(path, oda_exe=None, explode_blocks=False, dxf_encoding=None, log=print):

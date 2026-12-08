@@ -290,8 +290,9 @@ def _patch_dgn_texts(path, encoded):
     return k
 
 
-def write_dgn(groups, path, rules, is_3d=True, text_mode="cp1258", log=print):
-    """Ghi tat ca vao mot file DGN V7, moi nhom mot level."""
+def write_dgn(groups, path, rules, is_3d=True, text_mode="cp1258", log=print, level_map=None):
+    """Ghi tat ca vao mot file DGN V7, moi nhom mot level
+    (level_map {layer CAD: level}: moi layer CAD mot level, mau/net van theo nhom)."""
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     if os.path.exists(path):
         os.remove(path)
@@ -312,6 +313,8 @@ def write_dgn(groups, path, rules, is_3d=True, text_mode="cp1258", log=print):
             sym = c.get("dgn", {})
             if c.get("role") == "contour" and e.attrs.get("Loai") == "Cai" and c.get("dgn_major"):
                 sym = c["dgn_major"]
+            if level_map:
+                sym = dict(sym, level=level_map.get(e.layer, 63))
             if kind == "text":
                 b = textenc.encode(_clean_text(e.text), text_mode)[:255]
                 if not b:

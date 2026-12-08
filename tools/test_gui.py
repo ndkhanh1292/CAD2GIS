@@ -4,7 +4,7 @@ import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["CAD2GIS_SETTINGS"] = "cad2gis_test"  # khong dung cai dat that cua nguoi dung
-from PyQt5.QtCore import QEventLoop, QTimer
+from PyQt5.QtCore import QEventLoop, Qt, QTimer
 from PyQt5.QtWidgets import QApplication, QTabWidget
 
 from app.gui import MainWindow
@@ -46,12 +46,24 @@ for r in range(w.tbl.rowCount()):
         cmb = w.tbl.cellWidget(r, 5)
         cmb.setCurrentIndex(cmb.findData("GiaoThong"))
 print("Overrides:", w.rules.overrides)
+print("Mac dinh da chon:", w.lb_sel.text())
+# Chon layer: bo het roi danh dau 3 layer binh do + chon kieu giu nguyen layer CAD
+w._check_all(False)
+for r in range(w.tbl.rowCount()):
+    if w.tbl.item(r, 0).text().startswith("BINHDO"):
+        w.tbl.item(r, 0).setCheckState(Qt.Checked)
+print("Sau khi chon:", w.lb_sel.text(), sorted(w.checked_layers))
+w.cmb_group.setCurrentIndex(w.cmb_group.findData("layer"))
+w.tbl.setCurrentCell(w.layer_rows["BINHDO_CAI"], 0)  # to do layer BINHDO_CAI tren hinh
 tabs.setCurrentIndex(1); app.processEvents()
 w.grab().save(os.path.join(shots, "gui_layers.png"))
 
+import shutil
+shutil.rmtree(out, ignore_errors=True)
 w.run()
 wait_worker()
 w.rules.overrides.clear()
+print("TAB tao ra:", sorted(f for f in os.listdir(os.path.join(out, "mau_dia_hinh_TAB")) if f.endswith(".tab")))
 tabs.setCurrentIndex(0); app.processEvents()
 w.grab().save(os.path.join(shots, "gui_main.png"))
 w.check_update(silent=False)

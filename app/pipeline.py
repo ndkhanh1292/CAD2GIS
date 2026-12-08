@@ -26,6 +26,40 @@ class Options:
     text_mode: str = "cp1258"    # cp1258 | legacy (xem textenc.py)
     src_text: str = "auto"       # chu trong ban ve: auto | unicode | tcvn3
     clip: object = None          # None | "auto" (theo vung binh do) | (xmin, ymin, xmax, ymax)
+    layers: object = None        # None = moi layer; set ten layer CAD = chi chuyen cac layer nay
+    group_by: str = "class"      # class = gom theo nhom; layer = moi layer CAD mot lop/level
+
+
+def ascii_name(s, maxlen=40):
+    """Ten file/lop an toan cho MapInfo 32-bit (khong dau, khong ky tu dac biet)."""
+    import re
+    import unicodedata
+    t = unicodedata.normalize("NFKD", (s or "").replace("đ", "d").replace("Đ", "D"))
+    t = re.sub(r"[^A-Za-z0-9]+", "_", t.encode("ascii", "ignore").decode()).strip("_")
+    if not t:
+        t = "Layer"
+    if t[0].isdigit():
+        t = "L_" + t
+    return t[:maxlen]
+
+
+def _layer_group_names(by_cls):
+    """Ten lop dau ra cho kieu 'giu nguyen layer CAD': {(layer, kind): ten}."""
+    from .config import KIND_SUFFIX
+    kinds = defaultdict(set)
+    for items in by_cls.values():
+        for e in items:
+            kinds[e.layer].add(e.kind)
+    names, used = {}, set()
+    for layer in sorted(kinds, key=str.upper):
+        base = ascii_name(layer)
+        b, i = base, 2
+        while b.upper() in used:
+            b, i = f"{base}_{i}", i + 1
+        used.add(b.upper())
+        for k in kinds[layer]:
+            names[(layer, k)] = b if len(kinds[layer]) == 1 else f"{b}_{KIND_SUFFIX[k]}"
+    return names
 
 
 def _center(e):
@@ -111,6 +145,13 @@ def convert_file(path, rules: Rules, opt: Options, log=print):
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
     log(f"  Doc duoc {len(ents)} doi tuong")
+    if opt.layers is not None:
+        n_all, n_lay = len(ents), len({e.layer for e in ents})
+        ents = [e for e in ents if e.layer in opt.layers]
+        n_sel = len({e.layer for e in ents})
+        log(f"  Chi chuyen layer da chon: {n_sel}/{n_lay} layer, {len(ents)}/{n_all} doi tuong")
+        if not ents:
+            raise RuntimeError("Ban ve khong co layer nao trong danh sach da chon.")
 
     # 0. Chu TCVN3 -> Unicode
     src = opt.src_text
@@ -208,9 +249,21 @@ def convert_file(path, rules: Rules, opt: Options, log=print):
 
     # 3. Gom theo lop xuat
     groups = defaultdict(list)
-    for cname, items in by_cls.items():
-        for e in items:
-            groups[(rules.output_name(cname, e.kind), e.kind)].append(e)
+    level_map = None
+    if opt.group_by == "layer":
+        lnames = _layer_group_names(by_cls)
+        for items in by_cls.values():
+            for e in items:
+                groups[(lnames[(e.layer, e.kind)], e.kind)].append(e)
+        # DGN V7 chi co level 1..63: moi layer CAD mot level theo thu tu ten
+        layers = sorted({e.layer for items in by_cls.values() for e in items}, key=str.upper)
+        level_map = {lay: (i % 63) + 1 for i, lay in enumerate(layers)}
+        if len(layers) > 63:
+            log(f"  ! Co {len(layers)} layer nhung DGN V7 chi co 63 level: mot so layer dung chung level")
+    else:
+        for cname, items in by_cls.items():
+            for e in items:
+                groups[(rules.output_name(cname, e.kind), e.kind)].append(e)
     summary = Counter({name: len(v) for (name, _), v in groups.items()})
     for name, n in sorted(summary.items()):
         log(f"    - {name}: {n}")
@@ -228,8 +281,15 @@ def convert_file(path, rules: Rules, opt: Options, log=print):
         res.update(tab_dir=tab_dir, wor=wor)
     if opt.to_dgn:
         dgn = os.path.join(opt.out_dir, base + ".dgn")
-        writer.write_dgn(groups, dgn, rules, opt.dgn_3d, opt.text_mode, log)
+        writer.write_dgn(groups, dgn, rules, opt.dgn_3d, opt.text_mode, log, level_map=level_map)
         res["dgn"] = dgn
+        if level_map:  # bang tra level DGN <-> layer CAD
+            import csv
+            with open(os.path.splitext(dgn)[0] + "_levels.csv", "w", newline="", encoding="utf-8-sig") as f:
+                w = csv.writer(f)
+                w.writerow(["Level", "Layer CAD"])
+                for lay, lv in sorted(level_map.items(), key=lambda t: t[1]):
+                    w.writerow([lv, lay])
     log("  Xong.\n")
     return res
 

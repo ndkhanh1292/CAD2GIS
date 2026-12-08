@@ -27,7 +27,11 @@ def main(argv=None):
     ap.add_argument("--nguon", default="auto", choices=["auto", "unicode", "tcvn3"],
                     help="ma chu trong ban ve (mac dinh tu nhan)")
     ap.add_argument("--vung", help="'auto' = chi lay vung binh do; hoac xmin,ymin,xmax,ymax")
-    ap.add_argument("--scan", action="store_true", help="chi liet ke layer va nhom")
+    ap.add_argument("--layer", action="append",
+                    help="chi chuyen layer nay (lap lai nhieu lan, hoac ngan cach bang dau ;)")
+    ap.add_argument("--giu-layer", dest="giu_layer", action="store_true",
+                    help="moi layer CAD thanh mot lop TAB / level DGN (thay vi gom theo nhom)")
+    ap.add_argument("--scan",action="store_true", help="chi liet ke layer va nhom")
     a = ap.parse_args(argv)
 
     files = []
@@ -60,7 +64,9 @@ def main(argv=None):
         clip = "auto" if a.vung.lower() == "auto" else tuple(float(v) for v in a.vung.split(","))
     opt = Options(out_dir=a.out, to_tab=a.tab, to_dgn=a.dgn, dgn_3d=not a.dgn2d,
                   crs=a.crs, lon0=a.ktt, zone=a.mui, oda_exe=a.oda, explode_blocks=a.explode,
-                  text_mode=a.chu, src_text=a.nguon, clip=clip)
+                  text_mode=a.chu, src_text=a.nguon, clip=clip,
+                  layers={s.strip() for v in a.layer for s in v.split(";") if s.strip()} if a.layer else None,
+                  group_by="layer" if a.giu_layer else "class")
     convert_many(files, rules, opt)
 
 

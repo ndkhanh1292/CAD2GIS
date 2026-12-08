@@ -17,7 +17,8 @@ from PyQt5.QtWidgets import (
 from . import __version__, textenc, updater
 from .config import CENTRAL_MERIDIANS, DEFAULT_RULES, Rules, all_rules
 from .pipeline import Options, convert_many
-from .reader import find_oda, scan_layers
+from .preview import PreviewView, build_preview
+from .reader import find_oda, layer_stats, read_drawing
 
 SKIP = "(bỏ qua)"
 CAD_EXT = (".dwg", ".dxf")
@@ -71,7 +72,7 @@ class MainWindow(QMainWindow):
         tabs = QTabWidget()
         self.tabs = tabs
         tabs.addTab(self._tab_main(), "1. Chuyển đổi")
-        tabs.addTab(self._tab_layers(), "2. Phân nhóm layer")
+        tabs.addTab(self._tab_layers(), "2. Chọn layer")
         tabs.addTab(self._tab_params(), "3. Tham số địa hình")
         tabs.addTab(self._tab_update(), "4. Cập nhật")
         self.upd_worker = None
@@ -157,8 +158,14 @@ class MainWindow(QMainWindow):
         b = QPushButton("..."); b.setFixedWidth(30); b.clicked.connect(self.pick_out)
         h = QHBoxLayout(); h.addWidget(self.ed_out); h.addWidget(b)
         f.addRow("Thư mục kết quả:", h)
-        self.cb_tab = QCheckBox("MapInfo TAB (mỗi nhóm một file .tab)")
-        self.cb_dgn = QCheckBox("MicroStation DGN V7 (mỗi nhóm một level)")
+        self.cmb_group = QComboBox()
+        self.cmb_group.addItem("Gom theo nhóm (bình độ, điểm độ cao, giao thông…)", "class")
+        self.cmb_group.addItem("Giữ nguyên từng layer CAD", "layer")
+        self.cmb_group.setToolTip("Gom theo nhóm: các layer cùng loại gộp vào một lớp TAB / một level DGN.\n"
+                                  "Giữ nguyên: mỗi layer CAD thành một file TAB riêng và một level DGN riêng.")
+        f.addRow("Tách lớp đầu ra:", self.cmb_group)
+        self.cb_tab = QCheckBox("MapInfo TAB")
+        self.cb_dgn = QCheckBox("MicroStation DGN V7")
         self.cb_3d = QCheckBox("DGN 3D (giữ độ cao Z)")
         f.addRow(self.cb_tab); f.addRow(self.cb_dgn); f.addRow(self.cb_3d)
         self.cmb_text = QComboBox()
@@ -222,24 +229,73 @@ class MainWindow(QMainWindow):
         w = QWidget()
         v = QVBoxLayout(w)
         r = QHBoxLayout()
+        b = QPushButton("Mở bản vẽ...")
+        b.clicked.connect(self.open_drawing)
+        r.addWidget(b)
+        b = QPushButton("Đọc bản vẽ đang chọn ở tab 1")
+        b.clicked.connect(self.scan)
+        r.addWidget(b)
+        self.lb_drawing = QLabel("Chưa đọc bản vẽ nào.")
+        r.addWidget(self.lb_drawing, 1)
+        v.addLayout(r)
+
+        r = QHBoxLayout()
+        self.ed_filter = QLineEdit(placeholderText="Lọc tên layer...")
+        self.ed_filter.textChanged.connect(self._filter_layers)
+        r.addWidget(self.ed_filter, 1)
+        for text, fn in (("Chọn tất cả", lambda: self._check_all(True)),
+                         ("Bỏ chọn tất cả", lambda: self._check_all(False)),
+                         ("Đảo chọn", lambda: self._check_all(None))):
+            b = QPushButton(text); b.clicked.connect(fn); r.addWidget(b)
+        self.lb_sel = QLabel("")
+        r.addWidget(self.lb_sel)
+        v.addLayout(r)
+
+        self.cb_only_sel = QCheckBox("Chỉ chuyển các layer được đánh dấu "
+                                     "(áp dụng cho mọi bản vẽ trong danh sách, theo tên layer)")
+        self.cb_only_sel.setEnabled(False)
+        v.addWidget(self.cb_only_sel)
+
+        split = QSplitter(Qt.Horizontal)
+        self.tbl = QTableWidget(0, 6)
+        self.tbl.setHorizontalHeaderLabels(["Layer CAD", "Điểm", "Đường", "Vùng", "Chữ", "Nhóm"])
+        hh = self.tbl.horizontalHeader()
+        hh.setSectionResizeMode(0, QHeaderView.Stretch)
+        for c in range(1, 5):
+            hh.setSectionResizeMode(c, QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(5, QHeaderView.Interactive)
+        self.tbl.setColumnWidth(5, 150)
+        self.tbl.verticalHeader().setVisible(False)
+        self.tbl.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.tbl.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.tbl.itemChanged.connect(self._layer_item_changed)
+        self.tbl.currentCellChanged.connect(lambda r, *_: self._highlight_row(r))
+        self.tbl.cellDoubleClicked.connect(lambda r, _c: self._zoom_row(r))
+        split.addWidget(self.tbl)
+        pv = QWidget()
+        pl = QVBoxLayout(pv)
+        pl.setContentsMargins(0, 0, 0, 0)
+        self.preview = PreviewView()
+        pl.addWidget(self.preview, 1)
+        r = QHBoxLayout()
+        r.addWidget(QLabel("Lăn chuột: phóng to/thu nhỏ · Kéo: di chuyển · "
+                           "Bấm một layer: tô đỏ · Nhấp đúp: phóng tới layer"), 1)
+        b = QPushButton("Xem toàn bộ"); b.clicked.connect(self.preview.fit_all); r.addWidget(b)
+        pl.addLayout(r)
+        split.addWidget(pv)
+        split.setSizes([600, 480])
+        v.addWidget(split, 1)
+
+        r = QHBoxLayout()
         self.ed_rules = QLineEdit(readOnly=True)
-        r.addWidget(QLabel("File quy tắc:")); r.addWidget(self.ed_rules, 1)
+        r.addWidget(QLabel("Cột 'Nhóm' theo file quy tắc:")); r.addWidget(self.ed_rules, 1)
         for text, fn in (("Mở...", self.open_rules), ("Lưu", self.save_rules),
                          ("Lưu thành...", self.save_rules_as)):
             b = QPushButton(text); b.clicked.connect(fn); r.addWidget(b)
         v.addLayout(r)
-        r = QHBoxLayout()
-        b = QPushButton("Quét layer của bản vẽ đang chọn")
-        b.clicked.connect(self.scan)
-        r.addWidget(b)
-        r.addWidget(QLabel("Đổi cột 'Nhóm' để gán layer vào nhóm khác. Ô màu vàng = đã gán tay "
-                           "(lưu vào file quy tắc khi bấm Lưu)."), 1)
-        v.addLayout(r)
-        self.tbl = QTableWidget(0, 6)
-        self.tbl.setHorizontalHeaderLabels(["Layer CAD", "Điểm", "Đường", "Vùng", "Chữ", "Nhóm"])
-        self.tbl.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.tbl.horizontalHeader().setSectionResizeMode(5, QHeaderView.Stretch)
-        v.addWidget(self.tbl)
+        self.layer_rows = {}
+        self.checked_layers = set()
+        self._known_checks = {}
         return w
 
     def _tab_params(self):
@@ -406,6 +462,7 @@ class MainWindow(QMainWindow):
         self.ed_clip.setText(s.value("clipbox", ""))
         self.ed_clip.setEnabled(self.cmb_clip.currentData() == "box")
         self.cb_autoupd.setChecked(s.value("auto_update", True, bool))
+        self.cmb_group.setCurrentIndex(max(0, self.cmb_group.findData(s.value("group_by", "class"))))
         self.ed_oda.textChanged.connect(self._update_oda)
         self._update_oda()
         self._crs_changed()
@@ -422,6 +479,7 @@ class MainWindow(QMainWindow):
         s.setValue("clipbox", self.ed_clip.text())
         s.setValue("rules_mode", self.cmb_rules.currentData())
         s.setValue("auto_update", self.cb_autoupd.isChecked())
+        s.setValue("group_by", self.cmb_group.currentData())
 
     def closeEvent(self, ev):
         self._save_settings()
@@ -564,37 +622,113 @@ class MainWindow(QMainWindow):
         cmb.currentIndexChanged.connect(changed)
         self.tbl.setCellWidget(row, 5, cmb)
 
-    def scan(self):
-        items = self.lst.selectedItems() or ([self.lst.item(0)] if self.lst.count() else [])
-        if not items:
-            QMessageBox.information(self, "Quét layer", "Hãy thêm bản vẽ ở tab 1 trước.")
+    def open_drawing(self):
+        f, _ = QFileDialog.getOpenFileName(self, "Mở bản vẽ", self.settings.value("lastdir", ""),
+                                           "Bản vẽ CAD (*.dwg *.dxf)")
+        if not f:
             return
-        path = items[0].text()
+        self.settings.setValue("lastdir", os.path.dirname(f))
+        self._add([f])
+        f = os.path.normpath(f)
+        for i in range(self.lst.count()):
+            self.lst.item(i).setSelected(self.lst.item(i).text() == f)
+        self.scan(f)
+
+    def scan(self, path=None):
+        if not path:
+            items = self.lst.selectedItems() or ([self.lst.item(0)] if self.lst.count() else [])
+            if not items:
+                QMessageBox.information(self, "Đọc bản vẽ", "Hãy bấm 'Mở bản vẽ...' hoặc thêm bản vẽ ở tab 1.")
+                return
+            path = items[0].text()
         oda, explode = self.ed_oda.text().strip() or None, self.cb_explode.isChecked()
-        self.append(f"Quét layer: {path}")
+        self.append(f"Đọc bản vẽ: {path}")
+        self.lb_drawing.setText(f"Đang đọc {os.path.basename(path)}...")
 
         def job(wk):
-            return scan_layers(path, oda, explode, log=wk.log.emit)
+            ents = read_drawing(path, oda, explode, log=wk.log.emit)
+            return path, layer_stats(ents), build_preview(ents)
         self._start(job, self._show_scan)
 
-    def _show_scan(self, stats):
-        if not stats:
+    def _show_scan(self, res):
+        if not res:
+            self.lb_drawing.setText("Không đọc được bản vẽ (xem nhật ký).")
             return
+        path, stats, preview = res
         if self._is_auto():
             best = max(all_rules(), key=lambda r: r.score(stats.keys()))
             self.load_rules(best.path, select=True)
             self.append(f"Loại bản vẽ nhận được: {best.title} (đã chọn ở tab 1, có thể đổi).")
+        self.tbl.blockSignals(True)
         self.tbl.setRowCount(0)
+        self.layer_rows = {}
         for layer, s in sorted(stats.items(), key=lambda kv: kv[0].upper()):
             r = self.tbl.rowCount()
             self.tbl.insertRow(r)
-            self.tbl.setItem(r, 0, QTableWidgetItem(layer))
+            it = QTableWidgetItem(layer)
+            it.setFlags((it.flags() | Qt.ItemIsUserCheckable) & ~Qt.ItemIsEditable)
+            on = self._known_checks.get(layer, self.rules.classify(layer) is not None)
+            it.setCheckState(Qt.Checked if on else Qt.Unchecked)
+            self.tbl.setItem(r, 0, it)
             for i, k in enumerate(("point", "line", "polygon", "text")):
-                it = QTableWidgetItem(str(s[k]) if s[k] else "")
-                it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                self.tbl.setItem(r, i + 1, it)
+                c = QTableWidgetItem(str(s[k]) if s[k] else "")
+                c.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                c.setFlags(c.flags() & ~Qt.ItemIsEditable)
+                self.tbl.setItem(r, i + 1, c)
             self._set_row_combo(r, layer)
-        self.append(f"Tìm thấy {len(stats)} layer.")
+            self.layer_rows[layer] = r
+        self.tbl.blockSignals(False)
+        self.preview.set_layers(preview)
+        self._sync_checks()
+        self._filter_layers(self.ed_filter.text())
+        self.cb_only_sel.setEnabled(True)
+        self.cb_only_sel.setChecked(True)
+        n = sum(sum(s.values()) for s in stats.values())
+        self.lb_drawing.setText(f"<b>{os.path.basename(path)}</b>: {len(stats)} layer, {n} đối tượng")
+        self.append(f"Tìm thấy {len(stats)} layer. Đánh dấu các layer cần chuyển ở tab 2.")
+        self.tabs.setCurrentIndex(1)
+
+    def _sync_checks(self):
+        self.checked_layers = set()
+        for layer, r in self.layer_rows.items():
+            on = self.tbl.item(r, 0).checkState() == Qt.Checked
+            self._known_checks[layer] = on
+            if on:
+                self.checked_layers.add(layer)
+            self.preview.set_checked(layer, on)
+        self.lb_sel.setText(f"Đã chọn {len(self.checked_layers)}/{len(self.layer_rows)} layer")
+
+    def _layer_item_changed(self, item):
+        if item.column() == 0:
+            self._sync_checks()
+
+    def _check_all(self, state):
+        self.tbl.blockSignals(True)
+        for r in range(self.tbl.rowCount()):
+            if self.tbl.isRowHidden(r):
+                continue  # chi tac dong len cac layer dang hien (theo bo loc)
+            it = self.tbl.item(r, 0)
+            on = (it.checkState() != Qt.Checked) if state is None else state
+            it.setCheckState(Qt.Checked if on else Qt.Unchecked)
+        self.tbl.blockSignals(False)
+        self._sync_checks()
+
+    def _filter_layers(self, text):
+        t = (text or "").strip().lower()
+        for layer, r in self.layer_rows.items():
+            self.tbl.setRowHidden(r, bool(t) and t not in layer.lower())
+
+    def _row_layer(self, r):
+        it = self.tbl.item(r, 0) if r is not None and r >= 0 else None
+        return it.text() if it else None
+
+    def _highlight_row(self, r):
+        self.preview.highlight(self._row_layer(r))
+
+    def _zoom_row(self, r):
+        lay = self._row_layer(r)
+        if lay:
+            self.preview.zoom_to(lay)
 
     # -------------------------------------------------------------- run
     def append(self, s):
@@ -612,7 +746,13 @@ class MainWindow(QMainWindow):
             if len(vals) != 4:
                 raise ValueError("khung phải có 4 số Xmin,Ymin,Xmax,Ymax")
             clip = tuple(vals)
+        layers = None
+        if self.cb_only_sel.isEnabled() and self.cb_only_sel.isChecked():
+            if not self.checked_layers:
+                raise ValueError("chưa đánh dấu layer nào ở tab 2. Chọn layer")
+            layers = set(self.checked_layers)
         return Options(
+            layers=layers, group_by=self.cmb_group.currentData(),
             src_text=self.cmb_src.currentData(), clip=clip,
             out_dir=self.ed_out.text().strip(), to_tab=self.cb_tab.isChecked(),
             to_dgn=self.cb_dgn.isChecked(), dgn_3d=self.cb_3d.isChecked(), crs=crs,

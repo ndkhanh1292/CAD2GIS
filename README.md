@@ -1,4 +1,4 @@
-﻿# CAD2GIS 1.2 – Chuyển bản vẽ DWG/DXF sang MapInfo TAB và MicroStation DGN
+﻿# CAD2GIS 1.3 – Chuyển bản vẽ DWG/DXF sang MapInfo TAB và MicroStation DGN
 
 **Tải về:** bộ cài mới nhất ở trang [Releases](https://github.com/ndkhanh1292/CAD2GIS/releases/latest).
 
@@ -9,7 +9,7 @@ Cần có trên máy (đều miễn phí):
 - **QGIS 3.x** (qgis.org, bản *Standalone installer*), cài trong `C:\Program Files\QGIS*` hoặc `C:\OSGeo4W`. App dùng Python, GDAL và Qt có sẵn của QGIS. Nếu QGIS cài ở chỗ khác, ghi đường dẫn thư mục QGIS (vd. `D:\QGIS 3.34.5`) vào file `qgis_path.txt` đặt cạnh `CAD2GIS.bat`.
 - **ODA File Converter** (opendesign.com/guestfiles/oda_file_converter) để đọc mọi phiên bản DWG. Không có thì app chỉ đọc được DXF và DWG bản R2000.
 
-**Cách 1 – Bộ cài `CAD2GIS_Setup_1.2.1.exe` (khuyên dùng):**
+**Cách 1 – Bộ cài `CAD2GIS_Setup_1.3.0.exe` (khuyên dùng):**
 1. Chạy file, bấm Tiếp đến hết.
 2. Trình cài đặt tự kiểm tra máy:
    - **Thiếu QGIS:** có ô *Tải và cài QGIS 3.44 LTR*, được chọn sẵn. Trình cài tải bản chính thức từ qgis.org (~560 MB, cần Internet) rồi cài. Windows sẽ hỏi quyền quản trị, bấm **Yes**.
@@ -22,7 +22,7 @@ Muốn gỡ thì vào *Settings → Apps → CAD2GIS → Uninstall*. Các file k
 
 Windows có thể hiện cảnh báo SmartScreen vì bộ cài không có chữ ký số. Khi đó bấm *More info → Run anyway*.
 
-**Cách 2 – Bản portable `CAD2GIS_1.2.1_portable.zip`** (tự cài QGIS 3.x và ODA trước): giải nén vào thư mục bất kỳ, rồi nhấp đúp **`TaoLoiTat.bat`** để tạo lối tắt CAD2GIS ở ba chỗ:
+**Cách 2 – Bản portable `CAD2GIS_1.3.0_portable.zip`** (tự cài QGIS 3.x và ODA trước): giải nén vào thư mục bất kỳ, rồi nhấp đúp **`TaoLoiTat.bat`** để tạo lối tắt CAD2GIS ở ba chỗ:
 - **Desktop**
 - **Start Menu**
 - **chuột phải → Send to** (chọn file DWG, chuột phải, *Send to → CAD2GIS*)
@@ -55,13 +55,21 @@ App nhớ mọi tùy chọn cho lần mở sau.
 
 Cột `KiemTra` của lớp `DuongBinhDo` đánh dấu các đường thiếu độ cao, có nhãn mâu thuẫn hoặc không chẵn khoảng cao đều.
 
-## Khi layer bị xếp sai nhóm
-Ở tab **2. Phân nhóm layer**:
-1. Bấm **Quét layer**.
-2. Đổi cột *Nhóm* cho các layer bị xếp sai.
-3. Bấm **Lưu**.
+## Chọn layer cần chuyển (tab 2. Chọn layer)
+1. Bấm **Mở bản vẽ...**, hoặc chọn một bản vẽ ở tab 1 rồi bấm **Đọc bản vẽ đang chọn**. App liệt kê mọi layer CAD kèm số điểm, đường, vùng, chữ, và vẽ bản vẽ ở khung bên phải.
+2. **Đánh dấu** các layer cần chuyển. Có thể dùng ô *Lọc tên layer* cùng các nút *Chọn tất cả / Bỏ chọn tất cả / Đảo chọn*; các nút này chỉ tác động lên những layer đang hiện theo bộ lọc.
+   - **Trên hình xem trước:** layer được chọn vẽ đậm, layer bỏ chọn vẽ xám nhạt.
+   - **Bấm vào một layer:** layer đó được tô đỏ trên hình. **Nhấp đúp:** phóng tới layer đó.
+   - **Điều khiển hình:** lăn chuột để phóng to/thu nhỏ, kéo để di chuyển.
+3. Để ô **Chỉ chuyển các layer được đánh dấu** được chọn, rồi bấm **Chuyển đổi**. Lựa chọn áp dụng cho mọi bản vẽ trong danh sách, theo tên layer.
 
-Lần sau app sẽ nhớ cách gán này. Có thể tạo bộ quy tắc mới bằng **Lưu thành...**: file JSON đặt trong `rules\` sẽ tự xuất hiện ở mục *Loại bản vẽ*.
+Mục **Tách lớp đầu ra** ở tab 1 có hai cách:
+- **Gom theo nhóm** (mặc định): các layer cùng loại (bình độ, điểm độ cao, giao thông…) được gộp vào một lớp TAB và một level DGN.
+- **Giữ nguyên từng layer CAD:** mỗi layer thành một file TAB riêng, tên không dấu, ví dụ `CÁC ĐIỂM` → `CAC_DIEM.tab`. Mỗi layer cũng có một level DGN riêng, kèm file `<bản vẽ>_levels.csv` ghi đối chiếu level với layer. DGN V7 chỉ có 63 level.
+
+Cột **Nhóm** quyết định cách xử lý (lấy độ cao bình độ, điểm độ cao…) cùng màu/nét trong DGN. Đổi nhóm cho layer bị xếp sai rồi bấm **Lưu** để app nhớ cho lần sau. Có thể tạo bộ quy tắc mới bằng **Lưu thành...**: file JSON đặt trong `rules\` sẽ tự xuất hiện ở mục *Loại bản vẽ*.
+
+File DWG đã đọc được lưu tạm dưới dạng DXF trong `%LOCALAPPDATA%\CAD2GIS\cache`, tối đa 7 ngày. Nhờ vậy khi chuyển đổi, app không phải chờ ODA chuyển lại.
 
 ## Dòng lệnh (xử lý hàng loạt)
 ```
@@ -80,8 +88,8 @@ tools\      tạo bản vẽ mẫu, kiểm tra kết quả, vẽ biểu tượng
 ```
 
 ## Phát hành bản mới (cho người bảo trì)
-1. Sửa code. Tăng `__version__` trong `app\__init__.py`, ví dụ `1.2.1`.
-2. Thêm mục `## 1.2.1` vào đầu `CHANGELOG.md`, ghi những gì đã thay đổi.
+1. Sửa code. Tăng `__version__` trong `app\__init__.py`, ví dụ `1.3.0`.
+2. Thêm mục `## 1.3.0` vào đầu `CHANGELOG.md`, ghi những gì đã thay đổi.
 3. Chạy lệnh:
    ```
    powershell -ExecutionPolicy Bypass -File packaging\release.ps1
