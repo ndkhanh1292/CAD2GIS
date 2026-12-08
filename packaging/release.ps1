@@ -18,15 +18,17 @@ if (-not $m.Success) { throw "CHANGELOG.md chua co muc '## $ver'" }
 $notes = Join-Path $env:TEMP "cad2gis_notes_$ver.md"
 [IO.File]::WriteAllText($notes, $m.Groups[1].Value.Trim() + "`n`n**Cài đặt:** tải ``CAD2GIS_Setup_$ver.exe`` bên dưới. Máy đã cài CAD2GIS thì vào tab *4. Cập nhật*.", (New-Object Text.UTF8Encoding $false))
 
-& gh release view $tag 2>$null | Out-Null
-if ($LASTEXITCODE -eq 0) { throw "Release $tag da ton tai. Hay tang so phien ban." }
+# PowerShell 5.1: chu stderr cua chuong trinh ngoai bi coi la loi khi "Stop" -> tu kiem tra ma thoat
+$ErrorActionPreference = "Continue"
+function Check($what) { if ($LASTEXITCODE -ne 0) { Write-Host "LOI: $what"; exit 1 } }
 
-cmd /c packaging\build.bat
-if ($LASTEXITCODE -ne 0) { throw "Build loi" }
+$tags = & gh release list --limit 200 --json tagName --jq ".[].tagName"
+if ($tags -contains $tag) { Write-Host "Release $tag da ton tai. Hay tang so phien ban."; exit 1 }
 
+cmd /c packaging\build.bat; Check "build"
 & $git add -A
-if (& $git status --porcelain) { & $git commit -q -m "CAD2GIS $ver" }
-& $git push -q origin main
+if (& $git status --porcelain) { & $git commit -q -m "CAD2GIS $ver"; Check "git commit" }
+cmd /c "`"$git`" push -q origin main 2>&1"; Check "git push"
 & gh release create $tag "dist\CAD2GIS_Setup_$ver.exe" "dist\CAD2GIS_${ver}_portable.zip" `
-    --title "CAD2GIS $ver" --notes-file $notes --target main
+    --title "CAD2GIS $ver" --notes-file $notes --target main; Check "gh release create"
 Write-Host "Da phat hanh $tag"
