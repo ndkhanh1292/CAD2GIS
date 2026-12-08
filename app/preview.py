@@ -4,9 +4,11 @@ Mac dinh chi hien cac layer da chon va tu phong toi chung; layer dang bam to do
 import math
 
 from osgeo import ogr
-from PyQt5.QtCore import QRectF, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen
-from PyQt5.QtWidgets import QGraphicsPathItem, QGraphicsScene, QGraphicsView
+from PyQt5.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QBrush, QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
+from PyQt5.QtWidgets import QGraphicsItem, QGraphicsPathItem, QGraphicsScene, QGraphicsView
+
+from . import textenc
 
 COL_ON = QColor("#1f3b57")
 COL_OFF = QColor("#c9ced3")
@@ -22,10 +24,28 @@ def _add_line(path, g):
         path.lineTo(g.GetX(i), -g.GetY(i))
 
 
-def build_preview(ents):
-    """Chay trong luong phu: tra ve {layer: (QPainterPath, QRectF)} (toa do Y da doi dau)."""
+import re  # noqa: E402
+
+# Vi tri neo chu trong kieu LABEL cua OGR: 1-3 day, 4-6 giua, 7-9 dinh, 10-12 duong chan chu;
+# trong moi nhom: trai / giua / phai
+_RE_ANCHOR = re.compile(r"LABEL\([^)]*?[,(]p:(\d+)")
+
+
+def _display_text(s, tcvn3):
+    s = " ".join((s or "").replace("\\P", " ").split())
+    if tcvn3 and textenc.is_tcvn3(s):
+        s = textenc.tcvn3_to_unicode(s)
+    return s
+
+
+def build_preview(ents, src_text="auto"):
+    """Chay trong luong phu: tra ve {layer: (QPainterPath, QRectF, mau_doi_tuong, chu)}
+    (toa do Y da doi dau). chu = [(x, y, co_chu, goc, noi_dung)]."""
     if not ents:
         return {}
+    if src_text == "auto":
+        src_text = textenc.detect_source([e.text for e in ents if e.text])
+    tcvn3 = src_text == "tcvn3"
     by_layer = {}
     for e in ents:
         by_layer.setdefault(e.layer, []).append(e)
@@ -44,6 +64,7 @@ def build_preview(ents):
                           max(v[3] for v in env) - min(v[2] for v in env))
         mk = max(diag / 400.0, 0.3)  # co dau diem/chu theo kich thuoc cua chinh layer
         p = QPainterPath()
+        texts = []
         for e in items:
             g = e.geom
             t = ogr.GT_Flatten(g.GetGeometryType())
@@ -55,12 +76,78 @@ def build_preview(ents):
             elif t == ogr.wkbPoint:
                 x, y = g.GetX(), -g.GetY()
                 if e.kind == "text":
-                    p.addRect(QRectF(x, y - mk, mk * 2, mk))
+                    s = _display_text(e.text, tcvn3)
+                    if s:
+                        m = _RE_ANCHOR.search(e.style or "")
+                        texts.append((x, y, e.text_height or mk * 2, e.text_angle or 0.0, s,
+                                      int(m.group(1)) if m else 1))
                 else:
                     p.moveTo(x - mk, y); p.lineTo(x + mk, y)
                     p.moveTo(x, y - mk); p.lineTo(x, y + mk)
-        paths[layer] = (p, p.boundingRect(), centers[layer])
+        rect = p.boundingRect() if not p.isEmpty() else QRectF()
+        if texts:
+            # khung bao gan dung cua chu (chu xoay -> lay hinh vuong theo chieu dai)
+            r = max(h * 0.6 * len(s) + h for _, _, h, _, s, _ in texts)
+            tx0 = min(x for x, *_ in texts) - r; tx1 = max(x for x, *_ in texts) + r
+            ty0 = min(y for _, y, *_ in texts) - r; ty1 = max(y for _, y, *_ in texts) + r
+            tr = QRectF(tx0, ty0, tx1 - tx0, ty1 - ty0)
+            rect = tr if rect.isNull() else rect.united(tr)
+        paths[layer] = (p, rect, centers[layer], texts)
     return paths
+
+
+class TextLayerItem(QGraphicsItem):
+    """Ve chu cua mot layer: dung vi tri, co chu, goc xoay. Chu qua nho tren man hinh
+    (khi thu nho) ve thanh vach ngan de nhanh va khong roi mat; chi ve chu trong vung dang xem."""
+    FONT_PX = 100.0
+    CAP = 0.72  # co chu CAD ~ chieu cao chu hoa ~ 0.72 co font
+
+    def __init__(self, texts, rect):
+        super().__init__()
+        self.texts = texts
+        self.rect = rect
+        self.color = COL_ON
+        self.font = QFont("Arial")
+        self.font.setPixelSize(int(self.FONT_PX))
+        self.setFlag(QGraphicsItem.ItemUsesExtendedStyleOption, True)
+
+    def boundingRect(self):
+        return self.rect
+
+    def set_color(self, c):
+        self.color = c
+        self.update()
+
+    def paint(self, painter, option, widget=None):
+        lod = option.levelOfDetailFromTransform(painter.worldTransform())
+        ex = option.exposedRect
+        pen = QPen(self.color, 0)  # 0 = net 1 pixel
+        painter.setPen(pen)
+        painter.setFont(self.font)
+        fm = QFontMetricsF(self.font)
+        cap = self.FONT_PX * self.CAP
+        for x, y, h, a, s, p in self.texts:
+            w = h * 0.62 * len(s)
+            if x + w < ex.left() or x - w > ex.right() or y + w < ex.top() or y - w > ex.bottom():
+                continue  # ngoai vung dang ve
+            px = h * lod  # chieu cao chu tren man hinh (pixel)
+            if px < 0.5:
+                continue
+            col = (p - 1) % 3                        # 0 trai, 1 giua, 2 phai
+            row = (p - 1) // 3 if 1 <= p <= 12 else 0  # 0 day, 1 giua, 2 dinh, 3 chan chu
+            dy = {1: cap / 2, 2: cap}.get(row, 0.0)  # don vi font (truc y huong xuong)
+            painter.save()
+            painter.translate(x, y)
+            painter.rotate(-a)  # truc Y da doi dau -> goc nguoc chieu
+            k = h / cap
+            painter.scale(k, k)
+            if px < 4:
+                tw = w / k
+                painter.drawLine(QPointF(-tw * col / 2, dy - cap / 2), QPointF(tw - tw * col / 2, dy - cap / 2))
+            else:
+                tw = fm.horizontalAdvance(s)
+                painter.drawText(QPointF(-tw * col / 2, dy), s)
+            painter.restore()
 
 
 def find_regions(points, cell=1500.0):
@@ -109,6 +196,8 @@ class PreviewView(QGraphicsView):
         self.setViewportUpdateMode(QGraphicsView.SmartViewportUpdate)
         self.setBackgroundBrush(QBrush(QColor("#ffffff")))
         self.items_by_layer, self.bounds, self.checked, self.centers = {}, {}, {}, {}
+        self.text_items = {}
+        self.show_text = True
         self.priority_layers = set()  # layer binh do: vung chua chung duoc xem truoc
         self.regions, self.region_idx = [], 0
         self.hi = None
@@ -136,6 +225,11 @@ class PreviewView(QGraphicsView):
         it.setPen(pen)
         it.setZValue(z)
         it.setVisible(vis)
+        ti = self.text_items.get(layer)
+        if ti:
+            ti.set_color(pen.color())
+            ti.setZValue(z + 0.5)
+            ti.setVisible(vis and self.show_text)
 
     def _emit_count(self):
         self.shown_changed.emit(sum(1 for it in self.items_by_layer.values() if it.isVisible()))
@@ -144,10 +238,15 @@ class PreviewView(QGraphicsView):
         sc = self.scene()
         sc.clear()
         self.items_by_layer, self.bounds, self.centers, self.hi = {}, {}, {}, None
-        for layer, (path, rect, cs) in data.items():
+        self.text_items = {}
+        for layer, (path, rect, cs, texts) in data.items():
             it = QGraphicsPathItem(path)
             sc.addItem(it)
             self.items_by_layer[layer] = it
+            if texts:
+                ti = TextLayerItem(texts, rect)
+                sc.addItem(ti)
+                self.text_items[layer] = ti
             self.bounds[layer] = rect
             self.centers[layer] = cs
             self._style(layer)
@@ -169,6 +268,11 @@ class PreviewView(QGraphicsView):
     def set_only_checked(self, on):
         self.only_checked = on
         self.refresh()
+
+    def set_show_text(self, on):
+        self.show_text = on
+        for lay in self.items_by_layer:
+            self._style(lay)
 
     def highlight(self, layer):
         old, self.hi = self.hi, layer

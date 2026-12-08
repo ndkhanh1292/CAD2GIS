@@ -290,7 +290,11 @@ class MainWindow(QMainWindow):
         self.cb_pv_fit = QCheckBox("Tự phóng tới")
         self.cb_pv_fit.setChecked(True)
         self.cb_pv_fit.toggled.connect(lambda on: setattr(self.preview, "auto_fit", on))
-        r.addWidget(self.cb_pv_only); r.addWidget(self.cb_pv_fit)
+        self.cb_pv_text = QCheckBox("Hiện chữ")
+        self.cb_pv_text.setChecked(True)
+        self.cb_pv_text.setToolTip("Chữ nhỏ quá trên màn hình được vẽ thành vạch ngắn; phóng to để đọc.")
+        self.cb_pv_text.toggled.connect(self.preview.set_show_text)
+        r.addWidget(self.cb_pv_only); r.addWidget(self.cb_pv_fit); r.addWidget(self.cb_pv_text)
         self.lb_pv = QLabel("")
         r.addWidget(self.lb_pv, 1)
         pl.addLayout(r)
@@ -687,9 +691,11 @@ class MainWindow(QMainWindow):
         self.append(f"Đọc bản vẽ: {path}")
         self.lb_drawing.setText(f"Đang đọc {os.path.basename(path)}...")
 
+        src = self.cmb_src.currentData()
+
         def job(wk):
             ents = read_drawing(path, oda, explode, log=wk.log.emit)
-            return path, layer_stats(ents), build_preview(ents)
+            return path, layer_stats(ents), build_preview(ents, src)
         self._start(job, self._show_scan)
 
     def _show_scan(self, res):

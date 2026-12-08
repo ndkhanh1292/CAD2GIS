@@ -1,5 +1,12 @@
 # Nhật ký thay đổi CAD2GIS
 
+## 1.3.2
+- **Khung xem trước hiển thị chữ (text) của bản vẽ:**
+  - Đúng nội dung, vị trí, cỡ chữ, góc xoay và kiểu canh lề (trái / giữa / phải) như trong CAD.
+  - Chữ TCVN3 (.VnTime) được chuyển sang Unicode khi hiển thị.
+  - Khi thu nhỏ, chữ quá nhỏ được vẽ thành vạch ngắn cho nhanh và gọn; phóng to sẽ đọc được.
+  - Có ô **Hiện chữ** để bật/tắt.
+
 ## 1.3.1
 - **Khung xem trước ở tab "2. Chọn layer" hiển thị đúng các layer đã chọn:**
   - Mặc định chỉ hiện layer đã chọn và tự phóng tới chúng. Trước đây hình luôn phóng theo toàn bộ bản vẽ, nên layer đã chọn chỉ còn là một chấm.

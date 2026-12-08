@@ -9,7 +9,7 @@ Cần có trên máy (đều miễn phí):
 - **QGIS 3.x** (qgis.org, bản *Standalone installer*), cài trong `C:\Program Files\QGIS*` hoặc `C:\OSGeo4W`. App dùng Python, GDAL và Qt có sẵn của QGIS. Nếu QGIS cài ở chỗ khác, ghi đường dẫn thư mục QGIS (vd. `D:\QGIS 3.34.5`) vào file `qgis_path.txt` đặt cạnh `CAD2GIS.bat`.
 - **ODA File Converter** (opendesign.com/guestfiles/oda_file_converter) để đọc mọi phiên bản DWG. Không có thì app chỉ đọc được DXF và DWG bản R2000.
 
-**Cách 1 – Bộ cài `CAD2GIS_Setup_1.3.1.exe` (khuyên dùng):**
+**Cách 1 – Bộ cài `CAD2GIS_Setup_1.3.2.exe` (khuyên dùng):**
 1. Chạy file, bấm Tiếp đến hết.
 2. Trình cài đặt tự kiểm tra máy:
    - **Thiếu QGIS:** có ô *Tải và cài QGIS 3.44 LTR*, được chọn sẵn. Trình cài tải bản chính thức từ qgis.org (~560 MB, cần Internet) rồi cài. Windows sẽ hỏi quyền quản trị, bấm **Yes**.
@@ -22,7 +22,7 @@ Muốn gỡ thì vào *Settings → Apps → CAD2GIS → Uninstall*. Các file k
 
 Windows có thể hiện cảnh báo SmartScreen vì bộ cài không có chữ ký số. Khi đó bấm *More info → Run anyway*.
 
-**Cách 2 – Bản portable `CAD2GIS_1.3.1_portable.zip`** (tự cài QGIS 3.x và ODA trước): giải nén vào thư mục bất kỳ, rồi nhấp đúp **`TaoLoiTat.bat`** để tạo lối tắt CAD2GIS ở ba chỗ:
+**Cách 2 – Bản portable `CAD2GIS_1.3.2_portable.zip`** (tự cài QGIS 3.x và ODA trước): giải nén vào thư mục bất kỳ, rồi nhấp đúp **`TaoLoiTat.bat`** để tạo lối tắt CAD2GIS ở ba chỗ:
 - **Desktop**
 - **Start Menu**
 - **chuột phải → Send to** (chọn file DWG, chuột phải, *Send to → CAD2GIS*)
@@ -88,8 +88,8 @@ tools\      tạo bản vẽ mẫu, kiểm tra kết quả, vẽ biểu tượng
 ```
 
 ## Phát hành bản mới (cho người bảo trì)
-1. Sửa code. Tăng `__version__` trong `app\__init__.py`, ví dụ `1.3.1`.
-2. Thêm mục `## 1.3.1` vào đầu `CHANGELOG.md`, ghi những gì đã thay đổi.
+1. Sửa code. Tăng `__version__` trong `app\__init__.py`, ví dụ `1.3.2`.
+2. Thêm mục `## 1.3.2` vào đầu `CHANGELOG.md`, ghi những gì đã thay đổi.
 3. Chạy lệnh:
    ```
    powershell -ExecutionPolicy Bypass -File packaging\release.ps1
